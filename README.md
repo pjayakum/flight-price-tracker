@@ -2,6 +2,8 @@
 
 Search a route across a date range, see the lowest fare for each day as a chart and a list, and track the routes you're watching.
 
+**Live demo: [flight-price-tracker-rust.vercel.app](https://flight-price-tracker-rust.vercel.app)**
+
 > **About this project.** This is a portfolio project I started in **December 2026**. It is not a production app and has no real users.
 > **All prices are generated sample data, not real fares.** The airlines are made up too. The data comes from a mock provider behind an interface, so a real flight API can be plugged in later (see [Swapping in a real flight API](#swapping-in-a-real-flight-api)).
 
