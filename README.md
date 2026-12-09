@@ -136,3 +136,7 @@ In development the mock provider waits 600 ms per request so loading states are 
 - Daylight saving time is ignored in the sample data's arrival times. A real provider returns local times itself.
 - One-way searches only, 15 US airports, light theme only.
 - No end-to-end browser tests yet (Playwright would be the next addition).
+
+## License
+
+[MIT](LICENSE)
