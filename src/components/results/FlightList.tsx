@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { formatClock, formatDate, formatDuration, formatMoney, formatStops } from "@/lib/format";
-import type { DailyLowestFare, FlightOffer, IsoDate } from "@/shared/types";
+import type { DailyLowestFare, IsoDate, RatedFlightOffer } from "@/shared/types";
+import { ConnectionDetails } from "./ConnectionDetails";
 
 type SortKey = "price" | "departure" | "duration";
 
-const SORTERS: Record<SortKey, (a: FlightOffer, b: FlightOffer) => number> = {
+const SORTERS: Record<SortKey, (a: RatedFlightOffer, b: RatedFlightOffer) => number> = {
   price: (a, b) => a.price.amountMinor - b.price.amountMinor,
   departure: (a, b) =>
     a.departureDate.localeCompare(b.departureDate) || a.departureTime.localeCompare(b.departureTime),
@@ -14,7 +15,7 @@ const SORTERS: Record<SortKey, (a: FlightOffer, b: FlightOffer) => number> = {
 };
 
 interface Props {
-  offers: FlightOffer[];
+  offers: RatedFlightOffer[];
   dailyLowest: DailyLowestFare[];
   selectedDate: IsoDate | null;
   onSelectDate: (date: IsoDate | null) => void;
@@ -26,11 +27,13 @@ const PAGE_SIZE = 20;
 export function FlightList({ offers, dailyLowest, selectedDate, onSelectDate }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>("price");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [hideRisky, setHideRisky] = useState(false);
 
   // Derived during render, not stored in state: filtering and sorting
   // ~150 items is cheap, and there's no second copy to keep in sync.
   const visible = offers
     .filter((o) => selectedDate === null || o.departureDate === selectedDate)
+    .filter((o) => !hideRisky || !isRisky(o))
     .sort(SORTERS[sortKey]);
   const shown = visible.slice(0, visibleCount);
 
@@ -73,11 +76,22 @@ export function FlightList({ offers, dailyLowest, selectedDate, onSelectDate }: 
               <option value="duration">Shortest duration</option>
             </select>
           </label>
+          <label className="flex items-center gap-2 self-end pb-1.5">
+            <input
+              type="checkbox"
+              checked={hideRisky}
+              onChange={(e) => setHideRisky(e.target.checked)}
+              className="size-4 accent-blue-700"
+            />
+            <span className="text-slate-700">Hide risky connections</span>
+          </label>
         </div>
       </div>
 
       {visible.length === 0 ? (
-        <p className="p-6 text-center text-sm text-slate-600">No flights on this date.</p>
+        <p className="p-6 text-center text-sm text-slate-600">
+          {hideRisky ? "No flights without risky connections match." : "No flights on this date."}
+        </p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {shown.map((offer) => (
@@ -97,11 +111,21 @@ export function FlightList({ offers, dailyLowest, selectedDate, onSelectDate }: 
           </button>
         </div>
       )}
+
+      <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
+        Connection warnings use simplified rules (for example, under 45 minutes is &ldquo;tight&rdquo;), not
+        airlines&apos; official minimum connection times.
+      </p>
     </section>
   );
 }
 
-function FlightRow({ offer }: { offer: FlightOffer }) {
+/** Medium and high are "risky"; low (winter weather) is informational only. */
+function isRisky(offer: RatedFlightOffer): boolean {
+  return offer.connectionRisk.level === "medium" || offer.connectionRisk.level === "high";
+}
+
+function FlightRow({ offer }: { offer: RatedFlightOffer }) {
   return (
     // Mobile: details stack on the left, price on the right. sm+: details become columns.
     <li className="flex items-center justify-between gap-4 px-4 py-3">
@@ -121,6 +145,7 @@ function FlightRow({ offer }: { offer: FlightOffer }) {
         <p className="text-sm text-slate-600">
           {formatDuration(offer.durationMinutes)} · {formatStops(offer.stops)}
         </p>
+        <ConnectionDetails offer={offer} />
       </div>
       <p className="text-right text-lg font-semibold text-slate-900">{formatMoney(offer.price)}</p>
     </li>
