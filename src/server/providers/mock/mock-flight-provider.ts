@@ -77,12 +77,10 @@ export class MockFlightProvider implements FlightDataProvider {
       const oneStopChance = miles < 700 ? 0 : miles > 2000 ? 0.55 : 0.4;
       const stops = random() < oneStopChance ? 1 : 0;
 
-      const flyingMinutes = Math.round(40 + miles * 0.12);
-      const layoverMinutes = stops ? randomInt(random, 60, 150) + 30 : 0;
-      const durationMinutes = flyingMinutes + layoverMinutes;
-
       // Departures between 06:00 and 22:30, in 5-minute steps.
       const departureMinutes = randomInt(random, 72, 270) * 5;
+      const connection = stops ? this.connectionFor(origin, destination, departureMinutes, random) : null;
+      const durationMinutes = connection ? connection.durationMinutes : legMinutes(miles);
       const timezoneShift = (destination.utcOffsetHours - origin.utcOffsetHours) * 60;
       const arrivalMinutes = departureMinutes + durationMinutes + timezoneShift;
 
@@ -101,6 +99,7 @@ export class MockFlightProvider implements FlightDataProvider {
         carrier,
         flightNumber: `${carrier.code} ${randomInt(random, 100, 2999)}`,
         stops,
+        connections: connection ? [connection.connection] : [],
         durationMinutes,
         price: { amountMinor: Math.round(priceUsd * 100), currency: "USD" },
       });
@@ -108,6 +107,42 @@ export class MockFlightProvider implements FlightDataProvider {
 
     return offers;
   }
+
+  /**
+   * Builds a one-stop itinerary through the hub that adds the least extra
+   * distance (SEA → BOS goes via DEN or ORD, not via LAX).
+   */
+  private connectionFor(origin: Airport, destination: Airport, departureMinutes: number, random: () => number) {
+    const candidates = HUB_CODES.map((code) => findAirport(code)!)
+      .filter((hub) => hub.code !== origin.code && hub.code !== destination.code)
+      .map((hub) => ({ hub, miles: [distanceMiles(origin, hub), distanceMiles(hub, destination)] as const }))
+      .sort((a, b) => a.miles[0] + a.miles[1] - (b.miles[0] + b.miles[1]));
+    // Pick one of the two best hubs, so not every flight connects in the same place.
+    const { hub, miles } = candidates[randomInt(random, 0, 1)];
+
+    // Mostly normal layovers, some tight ones, a few very long ones.
+    const roll = random();
+    const layoverMinutes =
+      roll < 0.25 ? randomInt(random, 7, 11) * 5 : roll < 0.85 ? randomInt(random, 12, 30) * 5 : randomInt(random, 60, 120) * 5;
+
+    const firstLeg = legMinutes(miles[0]);
+    // Clock time at the hub when the first flight lands, in the hub's timezone.
+    const hubArrival = departureMinutes + firstLeg + (hub.utcOffsetHours - origin.utcOffsetHours) * 60;
+    const crossesMidnight = Math.floor(hubArrival / 1440) !== Math.floor((hubArrival + layoverMinutes) / 1440);
+
+    return {
+      connection: { airport: hub.code, layoverMinutes, overnight: crossesMidnight && layoverMinutes >= 180 },
+      durationMinutes: firstLeg + layoverMinutes + legMinutes(miles[1]),
+    };
+  }
+}
+
+/** Airports the sample data routes connections through. */
+const HUB_CODES = ["ATL", "DEN", "DFW", "LAS", "ORD", "PHX", "SFO", "SEA"];
+
+/** Flying time for one flight: about 40 minutes for taxi, takeoff and landing, plus cruise. */
+function legMinutes(miles: number): number {
+  return Math.round(40 + miles * 0.12);
 }
 
 /** Fares go up in the last three weeks before departure. */

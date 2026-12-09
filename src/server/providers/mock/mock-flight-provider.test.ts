@@ -38,6 +38,20 @@ describe("MockFlightProvider", () => {
     expect(lastMinute[0].price.amountMinor).toBeGreaterThan(farOut[0].price.amountMinor);
   });
 
+  it("builds connections that match the stop count and go through a third airport", async () => {
+    const offers = await new MockFlightProvider({ now }).searchFlights({ ...query, departTo: "2027-02-28" });
+    const connecting = offers.filter((o) => o.stops > 0);
+    expect(connecting.length).toBeGreaterThan(0);
+
+    for (const offer of offers) {
+      expect(offer.connections).toHaveLength(offer.stops);
+      for (const c of offer.connections) {
+        expect([offer.origin, offer.destination]).not.toContain(c.airport);
+        expect(offer.durationMinutes).toBeGreaterThan(c.layoverMinutes);
+      }
+    }
+  });
+
   it("charges more for longer routes", async () => {
     const provider = new MockFlightProvider({ now });
     const lowest = async (destination: string) =>

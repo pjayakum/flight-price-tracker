@@ -10,6 +10,7 @@ import type {
   TrackedSummaryResponse,
 } from "@/shared/types";
 import type { FlightDataProvider } from "../providers/flight-provider";
+import { assessConnectionRisk } from "./connection-risk";
 
 /**
  * Business logic. It depends on the FlightDataProvider interface, never on
@@ -23,7 +24,8 @@ export function createFlightService(provider: FlightDataProvider, now: () => Dat
     const offers = await provider.searchFlights(query);
     return {
       query,
-      offers: sortByPriceThenTime(offers),
+      // The provider gives facts; the service adds its judgement of each connection.
+      offers: sortByPriceThenTime(offers).map((offer) => ({ ...offer, connectionRisk: assessConnectionRisk(offer) })),
       dailyLowest: computeDailyLowest(query, offers),
       dataSource: provider.dataSource,
       generatedAt: now().toISOString(),
@@ -67,7 +69,7 @@ export function createFlightService(provider: FlightDataProvider, now: () => Dat
 export type FlightService = ReturnType<typeof createFlightService>;
 
 /** Copies before sorting: `.sort()` mutates the array it's given. */
-export function sortByPriceThenTime(offers: FlightOffer[]): FlightOffer[] {
+export function sortByPriceThenTime<T extends FlightOffer>(offers: T[]): T[] {
   return [...offers].sort(
     (a, b) =>
       a.price.amountMinor - b.price.amountMinor ||

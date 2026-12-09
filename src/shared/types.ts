@@ -28,6 +28,15 @@ export interface Carrier {
   name: string;
 }
 
+/** A stop between flights: where, for how long, and whether it runs overnight. */
+export interface Connection {
+  /** IATA code of the connecting airport. */
+  airport: string;
+  layoverMinutes: number;
+  /** True when the layover runs past midnight at the connecting airport. */
+  overnight: boolean;
+}
+
 export interface FlightOffer {
   id: string;
   origin: string;
@@ -41,9 +50,32 @@ export interface FlightOffer {
   arrivalDayOffset: number;
   carrier: Carrier;
   flightNumber: string;
+  /** Always equals connections.length; kept because it's what people scan for. */
   stops: number;
+  /** Empty for nonstop flights. */
+  connections: Connection[];
   durationMinutes: number;
   price: Money;
+}
+
+export type RiskLevel = "none" | "low" | "medium" | "high";
+
+export type RiskReasonCode = "TIGHT_CONNECTION" | "SHORT_AT_BIG_HUB" | "OVERNIGHT" | "LONG_LAYOVER" | "WINTER_WEATHER";
+
+export interface ConnectionRisk {
+  /** The highest level among the reasons; "none" when there are no reasons. */
+  level: RiskLevel;
+  /** A code for logic and tests, and a message for people. */
+  reasons: { code: RiskReasonCode; level: Exclude<RiskLevel, "none">; message: string }[];
+}
+
+/**
+ * An offer after the service has judged it. The provider supplies facts
+ * (FlightOffer); the service adds opinions (connectionRisk). That way a real
+ * flight API would get the same warnings without any extra work.
+ */
+export interface RatedFlightOffer extends FlightOffer {
+  connectionRisk: ConnectionRisk;
 }
 
 export interface DailyLowestFare {
@@ -62,7 +94,7 @@ export interface DataSource {
 export interface FlightSearchResult {
   query: FlightSearchQuery;
   /** Sorted by price, cheapest first. Feeds the list. */
-  offers: FlightOffer[];
+  offers: RatedFlightOffer[];
   /** One entry per day in the range. Feeds the chart. */
   dailyLowest: DailyLowestFare[];
   dataSource: DataSource;

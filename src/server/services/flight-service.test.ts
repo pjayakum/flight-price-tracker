@@ -19,6 +19,7 @@ function offer(date: string, dollars: number, time = "09:00"): FlightOffer {
     carrier: { code: "X1", name: "Cascade Air" },
     flightNumber: "X1 100",
     stops: 0,
+    connections: [],
     durationMinutes: 150,
     price: { amountMinor: dollars * 100, currency: "USD" },
   };
@@ -55,6 +56,13 @@ describe("flightService.search", () => {
       { date: "2027-01-13", lowest: null, offerCount: 0 },
       { date: "2027-01-14", lowest: { amountMinor: 9000, currency: "USD" }, offerCount: 1 },
     ]);
+  });
+
+  it("adds a connection-risk assessment to every offer", async () => {
+    const tight = { ...offer("2027-01-12", 150), stops: 1, connections: [{ airport: "PHX", layoverMinutes: 35, overnight: false }] };
+    const service = createFlightService(fakeProvider(() => [offer("2027-01-12", 100), tight]), now);
+    const { offers } = await service.search(query);
+    expect(offers.map((o) => o.connectionRisk.level)).toEqual(["none", "high"]);
   });
 
   it("passes the provider's data source through to the UI", async () => {
