@@ -1,26 +1,23 @@
 @import "tailwindcss";
 
+/*
+ * Light theme only for now (dark mode is listed under "Next steps" in the README).
+ * Chart colors are named by role, so the chart code never contains raw hex.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --chart-bar: #84b9f3;
+  --chart-bar-selected: #1b64be;
+  --chart-text: #191919;
+  --chart-text-muted: #666666;
+  --chart-grid: #e5e7eb;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  @apply bg-slate-50 text-slate-900;
 }
